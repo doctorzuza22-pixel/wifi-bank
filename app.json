@@ -2,36 +2,40 @@
   "expo": {
     "name": "WiFi BANK",
     "slug": "wifi-bank",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "scheme": "wifibank",
-    "ios": {
-      "supportsTablet": true
-    },
+    "icon": "./assets/icon.png",
+    "ios": { "supportsTablet": true },
     "android": {
       "package": "com.wifibank.app",
-      "versionCode": 1,
-      "permissions": [
-        "INTERNET",
-        "ACCESS_NETWORK_STATE"
-      ],
+      "versionCode": 2,
+      "permissions": ["INTERNET", "ACCESS_NETWORK_STATE"],
+      "icon": "./assets/icon.png",
       "adaptiveIcon": {
-        "backgroundColor": "#142B68"
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#142044"
       }
     },
     "plugins": [
       "expo-av",
       "expo-document-picker",
-      "expo-file-system"
+      "expo-file-system",
+      ["expo-splash-screen", {
+        "image": "./assets/logo.png",
+        "imageWidth": 250,
+        "resizeMode": "contain",
+        "backgroundColor": "#142044"
+      }]
     ],
-    "experiments": {
-      "typedRoutes": false
-    },
-    "backgroundColor": "#142B68",
+    "experiments": { "typedRoutes": false },
+    "backgroundColor": "#142044",
     "splash": {
-      "backgroundColor": "#142B68",
-      "resizeMode": "contain"
+      "image": "./assets/logo.png",
+      "imageWidth": 250,
+      "resizeMode": "contain",
+      "backgroundColor": "#142044"
     }
   }
 }
