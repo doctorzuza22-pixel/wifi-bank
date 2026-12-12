@@ -1,0 +1,120 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Alert, FlatList, SafeAreaView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Network from "expo-network";
+import { Audio, Video } from "expo-av";
+
+const GREEN = "#10251B", PANEL = "#1D3028", GOLD = "#E7CC78", MUTED = "#AFC2B5";
+const ROOT = FileSystem.documentDirectory + "offline-bank/";
+const tabs = ["HOME", "MY BANK", "DOWNLOADS", "SETTINGS"];
+
+export default function App() {
+  const [tab, setTab] = useState("HOME");
+  const [items, setItems] = useState([]);
+  const [network, setNetwork] = useState("Checking connection…");
+  const [wifi, setWifi] = useState(false);
+  const [playing, setPlaying] = useState(null);
+  const [sound, setSound] = useState(null);
+  const [dark, setDark] = useState(true);
+
+  const refresh = async () => {
+    try {
+      await FileSystem.makeDirectoryAsync(ROOT, { intermediates: true });
+      const names = await FileSystem.readDirectoryAsync(ROOT);
+      const files = await Promise.all(names.map(async name => {
+        const uri = ROOT + name;
+        const info = await FileSystem.getInfoAsync(uri);
+        return { name, uri, size: info.size || 0 };
+      }));
+      setItems(files);
+    } catch (e) { console.warn("Storage scan:", e); }
+  };
+
+  useEffect(() => {
+    refresh();
+    const check = async () => {
+      try {
+        const state = await Network.getNetworkStateAsync();
+        setWifi(!!state.isConnected && state.type === Network.NetworkStateType.WIFI);
+        setNetwork(!state.isConnected ? "Offline" : state.type === Network.NetworkStateType.WIFI ? "Connected to WiFi" : "Mobile connection");
+      } catch { setNetwork("Connection status unavailable"); }
+    };
+    check();
+    const timer = setInterval(check, 5000);
+    return () => { clearInterval(timer); if (sound) sound.unloadAsync(); };
+  }, []);
+
+  const totalBytes = useMemo(() => items.reduce((sum, item) => sum + item.size, 0), [items]);
+  const gb = (totalBytes / (1024 ** 3)).toFixed(2);
+  const formatSize = bytes => bytes > 1024 ** 3 ? (bytes / 1024 ** 3).toFixed(2) + " GB" : bytes > 1024 ** 2 ? (bytes / 1024 ** 2).toFixed(1) + " MB" : (bytes / 1024).toFixed(0) + " KB";
+
+  const bankFile = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: true, type: "*/*" });
+      if (result.canceled) return;
+      await FileSystem.makeDirectoryAsync(ROOT, { intermediates: true });
+      for (const file of result.assets) {
+        const safe = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+        const destination = ROOT + Date.now() + "_" + safe;
+        await FileSystem.copyAsync({ from: file.uri, to: destination });
+      }
+      await refresh();
+      Alert.alert("Added to My BANK", "Your selected files are now stored inside WiFi BANK and available offline.");
+    } catch (e) { Alert.alert("Import failed", String(e.message || e)); }
+  };
+
+  const play = async item => {
+    try {
+      if (sound) { await sound.unloadAsync(); setSound(null); }
+      const ext = item.name.split(".").pop().toLowerCase();
+      if (["mp3","m4a","aac","wav","ogg","flac"].includes(ext)) {
+        const { sound: player } = await Audio.Sound.createAsync({ uri: item.uri }, { shouldPlay: true });
+        setSound(player); setPlaying(item.name);
+      } else if (["mp4","mov","m4v","webm"].includes(ext)) setPlaying(item.name);
+      else Alert.alert("Saved file", "This file is safely stored offline. Open it with a compatible app on your device.");
+    } catch (e) { Alert.alert("Playback error", String(e.message || e)); }
+  };
+
+  const remove = item => Alert.alert("Remove from My BANK?", item.name, [{ text:"Cancel", style:"cancel" }, { text:"Remove", style:"destructive", onPress: async () => { await FileSystem.deleteAsync(item.uri, { idempotent:true }); refresh(); } }]);
+  const bg = dark ? GREEN : "#F3F6F2", card = dark ? PANEL : "#FFFFFF", fg = dark ? "#FFFFFF" : "#17251C", muted = dark ? MUTED : "#607468";
+
+  return <SafeAreaView style={[styles.safe, { backgroundColor:bg }]}>
+    <StatusBar barStyle={dark ? "light-content" : "dark-content"} backgroundColor={bg} />
+    <View style={styles.header}>
+      <View style={styles.brandIcon}><Text style={{fontSize:23}}>⌁</Text></View>
+      <View style={{flex:1}}><Text style={[styles.brand,{color:GOLD}]}>WiFi BANK</Text><Text style={[styles.tag,{color:muted}]}>DOWNLOAD ON WIFI. ENJOY OFFLINE.</Text></View>
+      <View style={[styles.status,{backgroundColor:wifi?"#245B3D":"#66552B"}]}><Text style={styles.statusText}>{wifi?"WiFi":"OFFLINE / DATA"}</Text></View>
+    </View>
+    <FlatList
+      contentContainerStyle={styles.content}
+      data={tab === "MY BANK" ? items : []}
+      keyExtractor={item=>item.uri}
+      ListHeaderComponent={
+        <View>
+          {tab === "HOME" && <>
+            <View style={[styles.hero,{backgroundColor:card}]}>
+              <Text style={[styles.eyebrow,{color:muted}]}>YOUR OFFLINE BANK</Text>
+              <Text style={[styles.big,{color:fg}]}>{gb} GB</Text>
+              <Text style={{color:muted}}>Stored safely on this device</Text>
+              <View style={styles.stats}><View><Text style={[styles.statValue,{color:GOLD}]}>{items.length}</Text><Text style={{color:muted}}>Files banked</Text></View><View><Text style={[styles.statValue,{color:GOLD}]}>{formatSize(totalBytes)}</Text><Text style={{color:muted}}>Storage used</Text></View></View>
+            </View>
+            <View style={[styles.connection,{backgroundColor:card}]}><Text style={{color:fg,fontWeight:"700"}}>Connection</Text><Text style={{color:muted,marginTop:4}}>{network}</Text><Text style={{color:muted,fontSize:12,marginTop:8}}>Downloads should use WiFi. Offline playback works without a connection.</Text></View>
+            <Text style={[styles.section,{color:fg}]}>YOUR CONTENT</Text>
+            <View style={styles.grid}>
+              {["Videos","Music","Podcasts","Documents","Photos","More files"].map((x,i)=><TouchableOpacity key={x} onPress={()=>setTab("MY BANK")} style={[styles.tile,{backgroundColor:card}]}><Text style={{fontSize:23}}>{["▶","♫","🎙","▤","▧","＋"][i]}</Text><Text style={{color:fg,fontWeight:"700",marginTop:8}}>{x}</Text><Text style={{color:muted,fontSize:11}}>Browse offline</Text></TouchableOpacity>)}
+            </View>
+          </>}
+          {tab === "MY BANK" && <><Text style={[styles.section,{color:fg}]}>MY BANK · {items.length} FILES</Text>{items.length===0 && <Text style={{color:muted,marginTop:16}}>Your Offline BANK is empty. Import files to get started.</Text>}</>}
+          {tab === "DOWNLOADS" && <><Text style={[styles.section,{color:fg}]}>DOWNLOADS</Text><View style={[styles.connection,{backgroundColor:card}]}><Text style={{color:fg,fontWeight:"700"}}>WiFi-only downloads</Text><Text style={{color:muted,marginTop:6}}>Direct downloads and automatic WiFi scheduling are being built. Only download content you own or are authorized to save.</Text></View></>}
+          {tab === "SETTINGS" && <><Text style={[styles.section,{color:fg}]}>SETTINGS</Text><TouchableOpacity style={[styles.setting,{backgroundColor:card}]} onPress={()=>setDark(!dark)}><Text style={{color:fg}}>Dark mode</Text><Text style={{color:GOLD}}>{dark?"ON":"OFF"}</Text></TouchableOpacity><View style={[styles.connection,{backgroundColor:card}]}><Text style={{color:fg,fontWeight:"700"}}>About WiFi BANK</Text><Text style={{color:muted,marginTop:6}}>Your personal offline media library. Files stay on your device.</Text></View></>}
+        </View>
+      }
+      renderItem={({item})=><TouchableOpacity onPress={()=>play(item)} onLongPress={()=>remove(item)} style={[styles.file,{backgroundColor:card}]}><Text style={{fontSize:22}}>▣</Text><View style={{flex:1,marginLeft:12}}><Text numberOfLines={1} style={{color:fg,fontWeight:"700"}}>{item.name}</Text><Text style={{color:muted,fontSize:12}}>{formatSize(item.size)} · Tap to open · Hold to remove</Text></View><Text style={{color:GOLD}}>▶</Text></TouchableOpacity>}
+      ListFooterComponent={tab==="HOME" || tab==="MY BANK" ? <TouchableOpacity onPress={bankFile} style={styles.primary}><Text style={styles.primaryText}>＋  BANK FILES FROM THIS DEVICE</Text></TouchableOpacity> : null}
+    />
+    {playing && items.find(x=>x.name===playing) && ["mp4","mov","m4v","webm"].includes(playing.split(".").pop().toLowerCase()) && <View style={{padding:12,backgroundColor:"#000"}}><Video source={{uri:items.find(x=>x.name===playing).uri}} useNativeControls resizeMode="contain" style={{width:"100%",height:210}} onPlaybackStatusUpdate={s=>{if(s.didJustFinish)setPlaying(null);}}/><TouchableOpacity onPress={()=>setPlaying(null)}><Text style={{color:"white",textAlign:"right",padding:8}}>Close player ✕</Text></TouchableOpacity></View>}
+    <View style={[styles.nav,{backgroundColor:card}]}>{tabs.map(t=><TouchableOpacity key={t} onPress={()=>setTab(t)} style={styles.navItem}><Text style={{color:tab===t?GOLD:muted,fontSize:10,fontWeight:"800"}}>{t}</Text></TouchableOpacity>)}</View>
+  </SafeAreaView>;
+}
+const styles=StyleSheet.create({safe:{flex:1},header:{flexDirection:"row",alignItems:"center",paddingHorizontal:18,paddingVertical:14,gap:10},brandIcon:{width:42,height:42,borderRadius:12,backgroundColor:GOLD,alignItems:"center",justifyContent:"center"},brand:{fontSize:21,fontWeight:"900",letterSpacing:1},tag:{fontSize:8,letterSpacing:1.1,marginTop:2},status:{paddingHorizontal:9,paddingVertical:6,borderRadius:20},statusText:{color:"#fff",fontSize:9,fontWeight:"800"},content:{padding:16,paddingBottom:26},hero:{padding:20,borderRadius:20,marginBottom:12},eyebrow:{fontSize:11,letterSpacing:1.4,fontWeight:"800"},big:{fontSize:38,fontWeight:"900",marginTop:8},stats:{flexDirection:"row",gap:45,marginTop:20},statValue:{fontSize:19,fontWeight:"800"},connection:{padding:16,borderRadius:16,marginBottom:20},section:{fontSize:13,fontWeight:"900",letterSpacing:1.2,marginBottom:12,marginTop:8},grid:{flexDirection:"row",flexWrap:"wrap",gap:10},tile:{width:"48%",padding:16,borderRadius:15,minHeight:112},primary:{backgroundColor:GOLD,padding:17,borderRadius:15,alignItems:"center",marginTop:18,marginBottom:15},primaryText:{color:GREEN,fontWeight:"900",fontSize:12,letterSpacing:.5},file:{padding:14,borderRadius:14,flexDirection:"row",alignItems:"center",marginBottom:9},nav:{flexDirection:"row",paddingVertical:14,paddingHorizontal:5,borderTopWidth:1,borderTopColor:"#456052"},navItem:{flex:1,alignItems:"center"},setting:{padding:17,borderRadius:14,marginBottom:12,flexDirection:"row",justifyContent:"space-between"}});
