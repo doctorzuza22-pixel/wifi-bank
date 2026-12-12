@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Alert, FlatList, Linking, SafeAreaView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, FlatList, Linking, SafeAreaView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Network from "expo-network";
@@ -17,6 +17,9 @@ export default function App() {
   const [playing, setPlaying] = useState(null);
   const [sound, setSound] = useState(null);
   const [dark, setDark] = useState(true);
+  const [downloadUrl, setDownloadUrl] = useState("");
+  const [downloadQueue, setDownloadQueue] = useState([]);
+  const [downloading, setDownloading] = useState(false);
 
   const refresh = async () => {
     try {
@@ -44,6 +47,48 @@ export default function App() {
     const timer = setInterval(check, 5000);
     return () => { clearInterval(timer); if (sound) sound.unloadAsync(); };
   }, []);
+
+  useEffect(() => {
+    if (!wifi || downloading || downloadQueue.length === 0) return;
+    let active = true;
+    const runNext = async () => {
+      const url = downloadQueue[0];
+      setDownloading(true);
+      try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("Only HTTP and HTTPS links are supported.");
+        let filename = decodeURIComponent(parsed.pathname.split("/").pop() || "wifi-bank-download");
+        filename = filename.replace(/[^a-zA-Z0-9._-]/g, "_");
+        if (!filename || filename === "_" || !filename.includes(".")) filename = "download_" + Date.now();
+        await FileSystem.makeDirectoryAsync(ROOT, { intermediates: true });
+        const destination = ROOT + Date.now() + "_" + filename;
+        const result = await FileSystem.downloadAsync(url, destination);
+        if (result.status < 200 || result.status >= 300) throw new Error("The server returned HTTP " + result.status);
+        if (!active) return;
+        setDownloadQueue(q => q.slice(1));
+        await refresh();
+        Alert.alert("Download saved", filename + " is now in My BANK for offline access.");
+      } catch (e) {
+        if (!active) return;
+        setDownloadQueue(q => q.slice(1));
+        Alert.alert("Download failed", String(e.message || e));
+      } finally {
+        if (active) setDownloading(false);
+      }
+    };
+    runNext();
+    return () => { active = false; };
+  }, [wifi, downloadQueue, downloading]);
+
+  const addDownload = () => {
+    const value = downloadUrl.trim();
+    if (!/^https?:\\/\\//i.test(value)) {
+      Alert.alert("Enter a valid link", "Use a direct HTTP or HTTPS file link. Only save content you own or have permission to download.");
+      return;
+    }
+    setDownloadQueue(q => [...q, value]);
+    setDownloadUrl("");
+  };
 
   const totalBytes = useMemo(() => items.reduce((sum, item) => sum + item.size, 0), [items]);
   const gb = (totalBytes / (1024 ** 3)).toFixed(2);
@@ -106,7 +151,7 @@ export default function App() {
             </View>
           </>}
           {tab === "MY BANK" && <><Text style={[styles.section,{color:fg}]}>MY BANK · {items.length} FILES</Text>{items.length===0 && <Text style={{color:muted,marginTop:16}}>Your Offline BANK is empty. Import files to get started.</Text>}</>}
-          {tab === "DOWNLOADS" && <><Text style={[styles.section,{color:fg}]}>DOWNLOADS</Text><View style={[styles.connection,{backgroundColor:card}]}><Text style={{color:fg,fontWeight:"700"}}>WiFi-only downloads</Text><Text style={{color:muted,marginTop:6}}>Direct downloads and automatic WiFi scheduling are being built. Only download content you own or are authorized to save.</Text></View></>}
+          {tab === "DOWNLOADS" && <><Text style={[styles.section,{color:fg}]}>DOWNLOADS</Text><View style={[styles.connection,{backgroundColor:card}]}><Text style={{color:fg,fontWeight:"700"}}>WiFi-only download queue</Text><Text style={{color:muted,marginTop:6}}>Add a direct file link. WiFi BANK waits for WiFi before downloading. Only save content you own or are authorized to download.</Text><TextInput value={downloadUrl} onChangeText={setDownloadUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://example.com/file.mp4" placeholderTextColor={muted} style={{marginTop:14,padding:13,borderRadius:10,backgroundColor:dark?"#10251B":"#EDF2ED",color:fg}}/><TouchableOpacity onPress={addDownload} style={[styles.primary,{marginTop:12,marginBottom:8}]}><Text style={styles.primaryText}>＋ ADD TO WIFI QUEUE</Text></TouchableOpacity><Text style={{color:muted,fontSize:12}}>{downloadQueue.length} waiting · {downloading ? "Downloading now…" : wifi ? "WiFi connected" : "Waiting for WiFi"}</Text></View><Text style={{color:muted,fontSize:12}}>Some websites block direct file downloads or require their official app. This does not bypass access controls or platform restrictions.</Text></>}
           {tab === "SETTINGS" && <><Text style={[styles.section,{color:fg}]}>SETTINGS</Text><TouchableOpacity style={[styles.setting,{backgroundColor:card}]} onPress={()=>setDark(!dark)}><Text style={{color:fg}}>Dark mode</Text><Text style={{color:GOLD}}>{dark?"ON":"OFF"}</Text></TouchableOpacity><View style={[styles.connection,{backgroundColor:card}]}><Text style={{color:fg,fontWeight:"800",fontSize:16}}>About WiFi BANK</Text><Text style={{color:muted,marginTop:6}}>Your personal offline media library. Files stay on your device.</Text><View style={{height:1,backgroundColor:muted,opacity:0.25,marginVertical:14}}/><Text style={{color:GOLD,fontWeight:"900",letterSpacing:1}}>CREATED BY DOCTOR ZUZA</Text><Text style={{color:fg,marginTop:10,fontWeight:"700"}}>Facebook</Text><Text style={{color:muted,marginTop:3}}>DOCTOR ZUZA</Text><Text style={{color:fg,marginTop:10,fontWeight:"700"}}>WhatsApp</Text><TouchableOpacity onPress={()=>Linking.openURL("https://wa.me/27786687202")}><Text style={{color:GOLD,marginTop:3,textDecorationLine:"underline"}}>078 668 7202 · Message the creator</Text></TouchableOpacity></View></>}
         </View>
       }
