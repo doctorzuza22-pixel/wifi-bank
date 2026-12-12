@@ -15,7 +15,10 @@
       "permissions": [
         "INTERNET",
         "ACCESS_NETWORK_STATE"
-      ]
+      ],
+      "adaptiveIcon": {
+        "backgroundColor": "#142B68"
+      }
     },
     "plugins": [
       "expo-av",
@@ -24,6 +27,11 @@
     ],
     "experiments": {
       "typedRoutes": false
+    },
+    "backgroundColor": "#142B68",
+    "splash": {
+      "backgroundColor": "#142B68",
+      "resizeMode": "contain"
     }
   }
 }
