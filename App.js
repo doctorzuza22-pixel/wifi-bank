@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, FlatList, Linking, SafeAreaView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
@@ -20,6 +20,7 @@ export default function App() {
   const [downloadUrl, setDownloadUrl] = useState("");
   const [downloadQueue, setDownloadQueue] = useState([]);
   const [downloading, setDownloading] = useState(false);
+  const processingDownload = useRef(false);
 
   const refresh = async () => {
     try {
@@ -49,8 +50,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!wifi || downloading || downloadQueue.length === 0) return;
-    let active = true;
+    if (!wifi || downloadQueue.length === 0 || processingDownload.current) return;
+    processingDownload.current = true;
     const runNext = async () => {
       const url = downloadQueue[0];
       setDownloading(true);
@@ -64,21 +65,19 @@ export default function App() {
         const destination = ROOT + Date.now() + "_" + filename;
         const result = await FileSystem.downloadAsync(url, destination);
         if (result.status < 200 || result.status >= 300) throw new Error("The server returned HTTP " + result.status);
-        if (!active) return;
         setDownloadQueue(q => q.slice(1));
         await refresh();
         Alert.alert("Download saved", filename + " is now in My BANK for offline access.");
       } catch (e) {
-        if (!active) return;
         setDownloadQueue(q => q.slice(1));
         Alert.alert("Download failed", String(e.message || e));
       } finally {
-        if (active) setDownloading(false);
+        processingDownload.current = false;
+        setDownloading(false);
       }
     };
     runNext();
-    return () => { active = false; };
-  }, [wifi, downloadQueue, downloading]);
+  }, [wifi, downloadQueue]);
 
   const addDownload = () => {
     const value = downloadUrl.trim();
