@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "WiFi BANK",
+    "slug": "wifi-bank",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "scheme": "wifibank",
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.wifibank.app",
+      "versionCode": 1,
+      "permissions": [
+        "INTERNET",
+        "ACCESS_NETWORK_STATE"
+      ]
+    },
+    "plugins": [
+      "expo-av",
+      "expo-document-picker",
+      "expo-file-system"
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
+  }
+}
