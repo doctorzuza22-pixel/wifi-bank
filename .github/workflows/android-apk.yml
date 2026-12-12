@@ -18,7 +18,7 @@ jobs:
       - name: Install dependencies
         run: npm install
       - name: Install Expo native modules
-        run: npx expo install expo-file-system expo-document-picker expo-av expo-network
+        run: npx expo install expo-file-system expo-document-picker expo-av expo-network @react-native-async-storage/async-storage
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install
       - name: Set up Java
