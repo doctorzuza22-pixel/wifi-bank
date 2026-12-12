@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { Alert, FlatList, Linking, SafeAreaView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, FlatList, Image, Linking, SafeAreaView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Network from "expo-network";
@@ -144,8 +144,8 @@ export default function App() {
   return <SafeAreaView style={[styles.safe, { backgroundColor:bg }]}>
     <StatusBar barStyle={dark ? "light-content" : "dark-content"} backgroundColor={bg} />
     <View style={styles.header}>
-      <View style={styles.brandIcon}><Text style={{fontSize:25}}>🐷</Text></View>
-      <View style={{flex:1}}><Text style={[styles.brand,{color:GOLD}]}>WiFi BANK</Text><Text style={[styles.tag,{color:muted}]}>DOWNLOAD ON WIFI. ENJOY OFFLINE.</Text></View>
+      <Image source={require("./assets/logo.png")} style={styles.brandLogo} resizeMode="contain" />
+      <View style={{flex:1}}><Text style={[styles.brand,{color:"#FFFFFF"}]}>WiFi BANK</Text><Text style={[styles.tag,{color:muted}]}>DOWNLOAD ON WIFI. ENJOY OFFLINE.</Text></View>
       <View style={[styles.status,{backgroundColor:wifi?"#3157B7":"#4B3A83"}]}><Text style={styles.statusText}>{wifi?"WiFi":"OFFLINE / DATA"}</Text></View>
     </View>
     <FlatList
@@ -179,4 +179,4 @@ export default function App() {
     <View style={[styles.nav,{backgroundColor:card}]}>{tabs.map(t=><TouchableOpacity key={t} onPress={()=>setTab(t)} style={styles.navItem}><Text style={{color:tab===t?GOLD:muted,fontSize:10,fontWeight:"800"}}>{t}</Text></TouchableOpacity>)}</View>
   </SafeAreaView>;
 }
-const styles=StyleSheet.create({safe:{flex:1},header:{flexDirection:"row",alignItems:"center",paddingHorizontal:18,paddingVertical:14,gap:10},brandIcon:{width:46,height:46,borderRadius:15,backgroundColor:"#7654E8",borderWidth:1,borderColor:"#BBA8FF",alignItems:"center",justifyContent:"center"},brand:{fontSize:21,fontWeight:"900",letterSpacing:1},tag:{fontSize:8,letterSpacing:1.1,marginTop:2},status:{paddingHorizontal:9,paddingVertical:6,borderRadius:20},statusText:{color:"#fff",fontSize:9,fontWeight:"800"},content:{padding:16,paddingBottom:26},hero:{padding:20,borderRadius:20,marginBottom:12},eyebrow:{fontSize:11,letterSpacing:1.4,fontWeight:"800"},big:{fontSize:38,fontWeight:"900",marginTop:8},stats:{flexDirection:"row",gap:45,marginTop:20},statValue:{fontSize:19,fontWeight:"800"},connection:{padding:16,borderRadius:16,marginBottom:20},section:{fontSize:13,fontWeight:"900",letterSpacing:1.2,marginBottom:12,marginTop:8},grid:{flexDirection:"row",flexWrap:"wrap",gap:10},tile:{width:"48%",padding:16,borderRadius:15,minHeight:112},primary:{backgroundColor:GOLD,padding:17,borderRadius:15,alignItems:"center",marginTop:18,marginBottom:15},primaryText:{color:GREEN,fontWeight:"900",fontSize:12,letterSpacing:.5},file:{padding:14,borderRadius:14,flexDirection:"row",alignItems:"center",marginBottom:9},nav:{flexDirection:"row",paddingVertical:14,paddingHorizontal:5,borderTopWidth:1,borderTopColor:"#456052"},navItem:{flex:1,alignItems:"center"},setting:{padding:17,borderRadius:14,marginBottom:12,flexDirection:"row",justifyContent:"space-between"}});
+const styles=StyleSheet.create({safe:{flex:1},header:{flexDirection:"row",alignItems:"center",paddingHorizontal:18,paddingVertical:14,gap:10},brandLogo:{width:58,height:58,borderRadius:12,backgroundColor:"#142044"},brand:{fontSize:21,fontWeight:"900",letterSpacing:1},tag:{fontSize:8,letterSpacing:1.1,marginTop:2},status:{paddingHorizontal:9,paddingVertical:6,borderRadius:20},statusText:{color:"#fff",fontSize:9,fontWeight:"800"},content:{padding:16,paddingBottom:26},hero:{padding:20,borderRadius:20,marginBottom:12},eyebrow:{fontSize:11,letterSpacing:1.4,fontWeight:"800"},big:{fontSize:38,fontWeight:"900",marginTop:8},stats:{flexDirection:"row",gap:45,marginTop:20},statValue:{fontSize:19,fontWeight:"800"},connection:{padding:16,borderRadius:16,marginBottom:20},section:{fontSize:13,fontWeight:"900",letterSpacing:1.2,marginBottom:12,marginTop:8},grid:{flexDirection:"row",flexWrap:"wrap",gap:10},tile:{width:"48%",padding:16,borderRadius:15,minHeight:112},primary:{backgroundColor:GOLD,padding:17,borderRadius:15,alignItems:"center",marginTop:18,marginBottom:15},primaryText:{color:GREEN,fontWeight:"900",fontSize:12,letterSpacing:.5},file:{padding:14,borderRadius:14,flexDirection:"row",alignItems:"center",marginBottom:9},nav:{flexDirection:"row",paddingVertical:14,paddingHorizontal:5,borderTopWidth:1,borderTopColor:"#456052"},navItem:{flex:1,alignItems:"center"},setting:{padding:17,borderRadius:14,marginBottom:12,flexDirection:"row",justifyContent:"space-between"}});
