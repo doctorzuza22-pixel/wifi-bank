@@ -21,3 +21,8 @@ Push to main or manually run the Build WiFi BANK Android APK workflow in GitHub 
 
 ## Tech
 Expo / React Native, Android, local device storage, GitHub Actions.
+
+
+## Creator
+
+Created by **DOCTOR ZUZA**. Facebook: **DOCTOR ZUZA**. WhatsApp: **078 668 7202**.
