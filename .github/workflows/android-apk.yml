@@ -15,6 +15,13 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Install image converter
+        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
+      - name: Render WiFi BANK logo assets
+        run: |
+          mkdir -p assets
+          rsvg-convert -w 512 -h 512 assets/icon.svg -o assets/icon.png
+          rsvg-convert -w 900 -h 900 assets/logo.svg -o assets/logo.png
       - name: Install dependencies
         run: npm install
       - name: Install Expo native modules
