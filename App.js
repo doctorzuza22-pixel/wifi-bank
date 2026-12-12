@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Alert, FlatList, Linking, SafeAreaView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
@@ -7,6 +8,7 @@ import { Audio, Video } from "expo-av";
 
 const GREEN = "#10251B", PANEL = "#1D3028", GOLD = "#E7CC78", MUTED = "#AFC2B5";
 const ROOT = FileSystem.documentDirectory + "offline-bank/";
+const QUEUE_KEY = "wifi-bank-download-queue-v1";
 const tabs = ["HOME", "MY BANK", "DOWNLOADS", "SETTINGS"];
 
 export default function App() {
@@ -19,6 +21,7 @@ export default function App() {
   const [dark, setDark] = useState(true);
   const [downloadUrl, setDownloadUrl] = useState("");
   const [downloadQueue, setDownloadQueue] = useState([]);
+  const [queueLoaded, setQueueLoaded] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const processingDownload = useRef(false);
 
@@ -50,7 +53,22 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!wifi || downloadQueue.length === 0 || processingDownload.current) return;
+    let active = true;
+    AsyncStorage.getItem(QUEUE_KEY).then(raw => {
+      if (!active || !raw) return;
+      const saved = JSON.parse(raw);
+      if (Array.isArray(saved)) setDownloadQueue(saved.filter(x => typeof x === "string" && /^https?:\\/\\//i.test(x)));
+    }).catch(e => console.warn("Queue restore:", e)).finally(() => { if (active) setQueueLoaded(true); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!queueLoaded) return;
+    AsyncStorage.setItem(QUEUE_KEY, JSON.stringify(downloadQueue)).catch(e => console.warn("Queue save:", e));
+  }, [downloadQueue, queueLoaded]);
+
+  useEffect(() => {
+    if (!queueLoaded || !wifi || downloadQueue.length === 0 || processingDownload.current) return;
     processingDownload.current = true;
     const runNext = async () => {
       const url = downloadQueue[0];
@@ -77,7 +95,7 @@ export default function App() {
       }
     };
     runNext();
-  }, [wifi, downloadQueue]);
+  }, [wifi, downloadQueue, queueLoaded]);
 
   const addDownload = () => {
     const value = downloadUrl.trim();
@@ -150,7 +168,7 @@ export default function App() {
             </View>
           </>}
           {tab === "MY BANK" && <><Text style={[styles.section,{color:fg}]}>MY BANK · {items.length} FILES</Text>{items.length===0 && <Text style={{color:muted,marginTop:16}}>Your Offline BANK is empty. Import files to get started.</Text>}</>}
-          {tab === "DOWNLOADS" && <><Text style={[styles.section,{color:fg}]}>DOWNLOADS</Text><View style={[styles.connection,{backgroundColor:card}]}><Text style={{color:fg,fontWeight:"700"}}>WiFi-only download queue</Text><Text style={{color:muted,marginTop:6}}>Add a direct file link. WiFi BANK waits for WiFi before downloading. Only save content you own or are authorized to download.</Text><TextInput value={downloadUrl} onChangeText={setDownloadUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://example.com/file.mp4" placeholderTextColor={muted} style={{marginTop:14,padding:13,borderRadius:10,backgroundColor:dark?"#10251B":"#EDF2ED",color:fg}}/><TouchableOpacity onPress={addDownload} style={[styles.primary,{marginTop:12,marginBottom:8}]}><Text style={styles.primaryText}>＋ ADD TO WIFI QUEUE</Text></TouchableOpacity><Text style={{color:muted,fontSize:12}}>{downloadQueue.length} waiting · {downloading ? "Downloading now…" : wifi ? "WiFi connected" : "Waiting for WiFi"}</Text></View><Text style={{color:muted,fontSize:12}}>Some websites block direct file downloads or require their official app. This does not bypass access controls or platform restrictions.</Text></>}
+          {tab === "DOWNLOADS" && <><Text style={[styles.section,{color:fg}]}>DOWNLOADS</Text><View style={[styles.connection,{backgroundColor:card}]}><Text style={{color:fg,fontWeight:"700"}}>WiFi-only download queue</Text><Text style={{color:muted,marginTop:6}}>Add a direct file link. WiFi BANK waits for WiFi before downloading. Only save content you own or are authorized to download.</Text><TextInput value={downloadUrl} onChangeText={setDownloadUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://example.com/file.mp4" placeholderTextColor={muted} style={{marginTop:14,padding:13,borderRadius:10,backgroundColor:dark?"#10251B":"#EDF2ED",color:fg}}/><TouchableOpacity onPress={addDownload} style={[styles.primary,{marginTop:12,marginBottom:8}]}><Text style={styles.primaryText}>＋ ADD TO WIFI QUEUE</Text></TouchableOpacity><Text style={{color:muted,fontSize:12}}>{downloadQueue.length} waiting · {downloading ? "Downloading now…" : wifi ? "WiFi connected" : "Waiting for WiFi"} · Queue saved on this device</Text></View><Text style={{color:muted,fontSize:12}}>Some websites block direct file downloads or require their official app. This does not bypass access controls or platform restrictions.</Text></>}
           {tab === "SETTINGS" && <><Text style={[styles.section,{color:fg}]}>SETTINGS</Text><TouchableOpacity style={[styles.setting,{backgroundColor:card}]} onPress={()=>setDark(!dark)}><Text style={{color:fg}}>Dark mode</Text><Text style={{color:GOLD}}>{dark?"ON":"OFF"}</Text></TouchableOpacity><View style={[styles.connection,{backgroundColor:card}]}><Text style={{color:fg,fontWeight:"800",fontSize:16}}>About WiFi BANK</Text><Text style={{color:muted,marginTop:6}}>Your personal offline media library. Files stay on your device.</Text><View style={{height:1,backgroundColor:muted,opacity:0.25,marginVertical:14}}/><Text style={{color:GOLD,fontWeight:"900",letterSpacing:1}}>CREATED BY DOCTOR ZUZA</Text><Text style={{color:fg,marginTop:10,fontWeight:"700"}}>Facebook</Text><Text style={{color:muted,marginTop:3}}>DOCTOR ZUZA</Text><Text style={{color:fg,marginTop:10,fontWeight:"700"}}>WhatsApp</Text><TouchableOpacity onPress={()=>Linking.openURL("https://wa.me/27786687202")}><Text style={{color:GOLD,marginTop:3,textDecorationLine:"underline"}}>078 668 7202 · Message the creator</Text></TouchableOpacity></View></>}
         </View>
       }
