@@ -57,7 +57,7 @@ export default function App() {
     AsyncStorage.getItem(QUEUE_KEY).then(raw => {
       if (!active || !raw) return;
       const saved = JSON.parse(raw);
-      if (Array.isArray(saved)) setDownloadQueue(saved.filter(x => typeof x === "string" && /^https?:\\/\\//i.test(x)));
+      if (Array.isArray(saved)) setDownloadQueue(saved.filter(x => typeof x === "string" && (x.startsWith("http://") || x.startsWith("https://"))));
     }).catch(e => console.warn("Queue restore:", e)).finally(() => { if (active) setQueueLoaded(true); });
     return () => { active = false; };
   }, []);
