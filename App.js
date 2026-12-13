@@ -99,7 +99,7 @@ export default function App() {
 
   const addDownload = () => {
     const value = downloadUrl.trim();
-    if (!/^https?:\\/\\//i.test(value)) {
+    if (!value.startsWith("https://") && !value.startsWith("http://")) {
       Alert.alert("Enter a valid link", "Use a direct HTTP or HTTPS file link. Only save content you own or have permission to download.");
       return;
     }
