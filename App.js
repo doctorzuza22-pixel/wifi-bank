@@ -110,7 +110,7 @@ export default function App() {
 
   const addPodcastFeed = async () => {
     const feedUrl = podcastFeedUrl.trim();
-    if (!/^https?:\\/\\//i.test(feedUrl)) {
+    if (!/^https?:\/\//i.test(feedUrl)) {
       Alert.alert("Enter a podcast feed URL", "Paste an RSS or Atom podcast feed link.");
       return;
     }
@@ -118,13 +118,13 @@ export default function App() {
       const response = await fetch(feedUrl);
       if (!response.ok) throw new Error("Feed returned HTTP " + response.status);
       const xml = await response.text();
-      const blocks = [...xml.matchAll(/<(item|entry)\\b[\\s\\S]*?<\\/\\1>/gi)].map(m => m[0]);
+      const blocks = [...xml.matchAll(/<(item|entry)\b[\s\S]*?<\/\1>/gi)].map(m => m[0]);
       const links = [];
       for (const block of blocks) {
-        const enclosure = block.match(/<enclosure\\b[^>]*\\burl=["']([^"']+)["']/i)
-          || block.match(/<link\\b[^>]*\\brel=["']enclosure["'][^>]*\\bhref=["']([^"']+)["']/i)
-          || block.match(/<media:content\\b[^>]*\\burl=["']([^"']+)["']/i);
-        if (enclosure && /^https?:\\/\\//i.test(enclosure[1])) links.push(enclosure[1].replace(/&amp;/g, "&"));
+        const enclosure = block.match(/<enclosure\b[^>]*\burl=["']([^"']+)["']/i)
+          || block.match(/<link\b[^>]*\brel=["']enclosure["'][^>]*\bhref=["']([^"']+)["']/i)
+          || block.match(/<media:content\b[^>]*\burl=["']([^"']+)["']/i);
+        if (enclosure && /^https?:\/\//i.test(enclosure[1])) links.push(enclosure[1].replace(/&amp;/g, "&"));
       }
       const unique = [...new Set(links)].slice(0, 10);
       if (!unique.length) throw new Error("No downloadable episode enclosures were found in this feed.");
