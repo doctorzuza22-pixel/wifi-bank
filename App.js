@@ -20,6 +20,7 @@ export default function App() {
   const [sound, setSound] = useState(null);
   const [dark, setDark] = useState(true);
   const [downloadUrl, setDownloadUrl] = useState("");
+  const [podcastFeedUrl, setPodcastFeedUrl] = useState("");
   const [downloadQueue, setDownloadQueue] = useState([]);
   const [queueLoaded, setQueueLoaded] = useState(false);
   const [downloading, setDownloading] = useState(false);
@@ -107,6 +108,34 @@ export default function App() {
     setDownloadUrl("");
   };
 
+  const addPodcastFeed = async () => {
+    const feedUrl = podcastFeedUrl.trim();
+    if (!/^https?:\\/\\//i.test(feedUrl)) {
+      Alert.alert("Enter a podcast feed URL", "Paste an RSS or Atom podcast feed link.");
+      return;
+    }
+    try {
+      const response = await fetch(feedUrl);
+      if (!response.ok) throw new Error("Feed returned HTTP " + response.status);
+      const xml = await response.text();
+      const blocks = [...xml.matchAll(/<(item|entry)\\b[\\s\\S]*?<\\/\\1>/gi)].map(m => m[0]);
+      const links = [];
+      for (const block of blocks) {
+        const enclosure = block.match(/<enclosure\\b[^>]*\\burl=["']([^"']+)["']/i)
+          || block.match(/<link\\b[^>]*\\brel=["']enclosure["'][^>]*\\bhref=["']([^"']+)["']/i)
+          || block.match(/<media:content\\b[^>]*\\burl=["']([^"']+)["']/i);
+        if (enclosure && /^https?:\\/\\//i.test(enclosure[1])) links.push(enclosure[1].replace(/&amp;/g, "&"));
+      }
+      const unique = [...new Set(links)].slice(0, 10);
+      if (!unique.length) throw new Error("No downloadable episode enclosures were found in this feed.");
+      setDownloadQueue(q => [...q, ...unique]);
+      setPodcastFeedUrl("");
+      Alert.alert("Podcast episodes added", unique.length + " recent episode link(s) added. They will download when WiFi is connected.");
+    } catch (e) {
+      Alert.alert("Could not read podcast feed", String(e.message || e));
+    }
+  };
+
   const totalBytes = useMemo(() => items.reduce((sum, item) => sum + item.size, 0), [items]);
   const gb = (totalBytes / (1024 ** 3)).toFixed(2);
   const formatSize = bytes => bytes > 1024 ** 3 ? (bytes / 1024 ** 3).toFixed(2) + " GB" : bytes > 1024 ** 2 ? (bytes / 1024 ** 2).toFixed(1) + " MB" : (bytes / 1024).toFixed(0) + " KB";
@@ -168,7 +197,7 @@ export default function App() {
             </View>
           </>}
           {tab === "MY BANK" && <><Text style={[styles.section,{color:fg}]}>MY BANK · {items.length} FILES</Text>{items.length===0 && <Text style={{color:muted,marginTop:16}}>Your Offline BANK is empty. Import files to get started.</Text>}</>}
-          {tab === "DOWNLOADS" && <><Text style={[styles.section,{color:fg}]}>DOWNLOADS</Text><View style={[styles.connection,{backgroundColor:card}]}><Text style={{color:fg,fontWeight:"700"}}>WiFi-only download queue</Text><Text style={{color:muted,marginTop:6}}>Add a direct file link. WiFi BANK waits for WiFi before downloading. Only save content you own or are authorized to download.</Text><TextInput value={downloadUrl} onChangeText={setDownloadUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://example.com/file.mp4" placeholderTextColor={muted} style={{marginTop:14,padding:13,borderRadius:10,backgroundColor:dark?"#142B68":"#EDF2ED",color:fg}}/><TouchableOpacity onPress={addDownload} style={[styles.primary,{marginTop:12,marginBottom:8}]}><Text style={styles.primaryText}>＋ ADD TO WIFI QUEUE</Text></TouchableOpacity><Text style={{color:muted,fontSize:12}}>{downloadQueue.length} waiting · {downloading ? "Downloading now…" : wifi ? "WiFi connected" : "Waiting for WiFi"} · Queue saved on this device</Text></View><Text style={{color:muted,fontSize:12}}>Some websites block direct file downloads or require their official app. This does not bypass access controls or platform restrictions.</Text></>}
+          {tab === "DOWNLOADS" && <><Text style={[styles.section,{color:fg}]}>DOWNLOADS</Text><View style={[styles.connection,{backgroundColor:card}]}><Text style={{color:fg,fontWeight:"700"}}>WiFi-only download queue</Text><Text style={{color:muted,marginTop:6}}>Add a direct file link. WiFi BANK waits for WiFi before downloading. Only save content you own or are authorized to download.</Text><TextInput value={downloadUrl} onChangeText={setDownloadUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://example.com/file.mp4" placeholderTextColor={muted} style={{marginTop:14,padding:13,borderRadius:10,backgroundColor:dark?"#142B68":"#EDF2ED",color:fg}}/><TouchableOpacity onPress={addDownload} style={[styles.primary,{marginTop:12,marginBottom:8}]}><Text style={styles.primaryText}>＋ ADD TO WIFI QUEUE</Text></TouchableOpacity><Text style={{color:muted,fontSize:12}}>{downloadQueue.length} waiting · {downloading ? "Downloading now…" : wifi ? "WiFi connected" : "Waiting for WiFi"} · Queue saved on this device</Text></View><Text style={{color:muted,fontSize:12}}>Supported: direct HTTP(S) file links and public podcast RSS/Atom feeds that expose downloadable enclosures. YouTube, Spotify and social-media pages are not direct file links; use each service’s official offline/download or creator-export feature. WiFi BANK does not bypass DRM, subscriptions or platform restrictions.</Text><View style={{height:1,backgroundColor:muted,opacity:0.25,marginVertical:14}}/><Text style={{color:fg,fontWeight:"700"}}>Add a podcast RSS feed</Text><Text style={{color:muted,fontSize:12,marginTop:5}}>Paste a public podcast feed. WiFi BANK will find up to 10 recent downloadable episode links and add them to your WiFi queue.</Text><TextInput value={podcastFeedUrl} onChangeText={setPodcastFeedUrl} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="https://podcast.example.com/feed.xml" placeholderTextColor={muted} style={{marginTop:10,padding:13,borderRadius:10,backgroundColor:dark?"#142B68":"#EDF2ED",color:fg}}/><TouchableOpacity onPress={addPodcastFeed} style={[styles.primary,{marginTop:10,marginBottom:8}]}><Text style={styles.primaryText}>＋ ADD PODCAST EPISODES</Text></TouchableOpacity></>}
           {tab === "SETTINGS" && <><Text style={[styles.section,{color:fg}]}>SETTINGS</Text><TouchableOpacity style={[styles.setting,{backgroundColor:card}]} onPress={()=>setDark(!dark)}><Text style={{color:fg}}>Dark mode</Text><Text style={{color:GOLD}}>{dark?"ON":"OFF"}</Text></TouchableOpacity><View style={[styles.connection,{backgroundColor:card}]}><Text style={{color:fg,fontWeight:"800",fontSize:16}}>About WiFi BANK</Text><Text style={{color:muted,marginTop:6}}>Your personal offline media library. Files stay on your device.</Text><View style={{height:1,backgroundColor:muted,opacity:0.25,marginVertical:14}}/><Text style={{color:GOLD,fontWeight:"900",letterSpacing:1}}>CREATED BY DOCTOR ZUZA</Text><Text style={{color:fg,marginTop:10,fontWeight:"700"}}>Facebook</Text><Text style={{color:muted,marginTop:3}}>DOCTOR ZUZA</Text><Text style={{color:fg,marginTop:10,fontWeight:"700"}}>WhatsApp</Text><TouchableOpacity onPress={()=>Linking.openURL("https://wa.me/27786687202")}><Text style={{color:GOLD,marginTop:3,textDecorationLine:"underline"}}>078 668 7202 · Message the creator</Text></TouchableOpacity></View></>}
         </View>
       }
